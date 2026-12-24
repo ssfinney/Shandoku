@@ -20,7 +20,8 @@ There are no modules, bundlers, or frameworks.
 | `celebrate()` | Adds `.victory-glow` to `.board-shell`, fires okflash on all cells, vibrates, logs `game_won`. |
 | `restoreSnapshot(snap)` | Restores undo/redo state. Clears `.victory-glow` before re-rendering. |
 | `newGame()` / `applyLoadedData()` | Both clear `.victory-glow` before rendering. |
-| `solveBoard()` | Backtracking solver. Returns `ok` boolean; status message reflects success or failure. |
+| `findSolution(board)` | Backtracking solver. Returns a solved copy of the board, or `null` when there is no solution. Used by Hint, Solve and the rift check. |
+| `giveHint()` / `solveBoard()` | Both use `findSolution()`. If a number on the board is wrong, they say so and leave the board alone. |
 | `saveGame()` / boot | Auto-saves to `localStorage` on every move. Boot prompts `confirm()` to Resume or start New Game when a save exists. |
 | `updateDigitPad()` | Adds `.completed` + `disabled` to digit pad buttons whose digit is fully and correctly placed. |
 
@@ -48,7 +49,7 @@ Use `boardEl.querySelector('[data-r="${r}"][data-c="${c}"]')` instead.
 - `viewport-fit=cover` is set in `index.html` so safe-area insets work.
 
 ## Service Worker
-Cache name: `shandoku-wife-edition-v2`.
+Cache name: `shandoku-wife-edition-v7`.
 - HTML: network-first
 - Other assets: cache-first
 **After changing any static asset, bump the cache name in `sw.js`** to force clients to update.
@@ -70,3 +71,4 @@ Push with: `git push -u origin claude/sudoku-ux-enhancements-5CURw`
 | #5 | Fixed vs user cell colors too similar | `--fixed: #c7d2e9`, `--user: #bfdbfe` in both themes |
 | #7 | `solveBoard()` showed "Solved." even when solver failed; `victory-glow` leaked through undo/redo | Check `ok=solve()` return value; clear glow in `restoreSnapshot()` |
 | #8 | Top safe area (notch/Dynamic Island/Samsung punch-hole) not respected | `--safe-top: env(safe-area-inset-top,0px)`; applied to `body` padding |
+| Wrong hints | Hint guessed the first number that fit, and Solve could report a board with conflicts as solved | Both use the real solution from `findSolution()` |

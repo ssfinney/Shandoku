@@ -160,8 +160,9 @@
     return false;
   }
 
-  function hasAnySolution(board){
-    if(hasImmediateContradiction(board)) return false;
+  // Returns a solved copy of the board, or null when no solution exists.
+  function findSolution(board){
+    if(hasImmediateContradiction(board)) return null;
     const b=cloneGrid(board);
     function search(){
       let best=null;
@@ -182,7 +183,15 @@
       }
       return false;
     }
-    return search();
+    return search() ? b : null;
+  }
+
+  function hasAnySolution(board){ return findSolution(board)!==null; }
+
+  function wrongNumberMessage(){
+    return countErrors()
+      ? 'Some numbers conflict. Fix the red cells first.'
+      : 'One of your numbers is wrong. Undo or clear it first.';
   }
 
   function isRelated(r, c){
@@ -818,20 +827,22 @@
 
   function giveHint(){
     if(!canInteractWithBoard()) return;
+    if(isSolved()){ setStatus('Board is already complete.'); return; }
+    const solution=findSolution(grid);
+    if(!solution){ render(); setStatus(wrongNumberMessage()); return; }
+    // Prefer a cell with only one candidate, otherwise take the first empty one.
     let best=null;
     outer: for(let r=0;r<GRID_SIZE;r++){
       for(let c=0;c<GRID_SIZE;c++){
         if(grid[r][c]===0){
-          const cand=candidatesFor(r,c);
-          if(cand.length===1){ best={r,c,v:cand[0]}; break outer; }
-          if(!best&&cand.length) best={r,c,v:cand[0]};
+          if(candidatesFor(r,c).length===1){ best={r,c}; break outer; }
+          if(!best) best={r,c};
         }
       }
     }
-    if(!best){ setStatus('Board is already complete.'); return; }
-    selected={r:best.r,c:best.c};
+    selected=best;
     render(); saveGame();
-    setStatus(`Hint: try a ${best.v} in this cell.`);
+    setStatus(`Hint: try a ${solution[best.r][best.c]} in this cell.`);
   }
 
   function checkBoard(){
@@ -844,33 +855,14 @@
 
   function solveBoard(){
     if(!canInteractWithBoard()) return;
+    const solution=findSolution(grid);
+    // Leave the board, notes and undo history alone when there is nothing to solve.
+    if(!solution){ render(); setStatus(`Could not solve. ${wrongNumberMessage()}`); return; }
     pushHistory();
-    const b=cloneGrid(grid);
-    function solve(){
-      let best=null;
-      for(let r=0;r<GRID_SIZE;r++){
-        for(let c=0;c<GRID_SIZE;c++){
-          if(b[r][c]===0){
-            const cand=candidatesForBoard(b,r,c);
-            if(cand.length===0) return false;
-            if(!best||cand.length<best.cand.length) best={r,c,cand};
-          }
-        }
-      }
-      if(!best) return true;
-      for(const n of best.cand){
-        b[best.r][best.c]=n;
-        if(solve()) return true;
-        b[best.r][best.c]=0;
-      }
-      return false;
-    }
-    const ok=solve();
-    grid=b;
+    grid=solution;
     notes=Array.from({length:GRID_SIZE},()=>Array.from({length:GRID_SIZE},()=>new Set()));
     applyPostMovePipeline({ shouldEvaluateRift:false, shouldCaptureSolvable:true });
-    if(ok) setStatus('Solved.');
-    else setStatus('Could not solve — fix the conflicts first.');
+    setStatus('Solved.');
   }
 
   function moveSelection(dr, dc){
